@@ -2,31 +2,46 @@
 
 This is a **chezmoi dotfiles repository** for managing personal system configuration
 across macOS and Linux. It contains shell scripts (Bash/Zsh), Neovim config (Lua),
-and tool configuration files (YAML/TOML/JSON/INI). Templating is used sparingly —
-only for OS dispatching (`.tmpl` files). Most cross-platform logic is handled at runtime
-via bash/zsh conditionals.
+and tool configuration files (YAML/TOML/JSON/INI). Templating (`.tmpl` files) is used
+for OS dispatching and for `.chezmoiignore`/`.chezmoi.yaml.tmpl`. Most cross-platform
+logic is handled at runtime via bash/zsh conditionals.
 
 ## Project Structure
 
 ```
-bin/                    # Utility shell scripts (deployed to ~/bin/)
+dot_local/bin/          # Maps to ~/.local/bin/, utility shell scripts
   dot_common            # Shared bash library sourced by all scripts
   executable_*          # Executable scripts (chezmoi prefix convention)
-dot_config/             # Maps to ~/.config/
+dot_config/             # Maps to ~/.config/, includes (non-exhaustive):
   git/                  # Git config (config, aliases, ignore via [include])
   nvim/                 # Neovim/LazyVim config (Lua) + stylua.toml
-  zsh/                  # Zsh config (.zshrc, .zprofile, aliases, globalalias, os.tmpl)
+  zsh/                  # Zsh config (.zshrc, dot_zprofile, aliases, globalalias, os.tmpl)
   ghostty/              # Terminal emulator config
   lazygit/              # LazyGit TUI config
   mise/                 # mise tool version manager config
-  starship.toml         # Shell prompt theme (Starship)
+  oh-my-posh/           # Prompt theme (p10k.yaml; init commented in .zshrc)
   xh/                   # xh HTTP client config
+  commands.yaml, pkgs.yaml  # Package/command manifests
+  environment.d/        # systemd user environment variables
+  atuin/, bat/, eza/, fish/, jj/, lazyrsync/, openlogi/, pgcli/, ripgrep/, sqlite3/, vivid/  # other tool configs
+private_dot_ssh/        # Maps to ~/.ssh/ (chezmoi "private" = 0600 perms)
+private_dot_gnupg/      # Maps to ~/.gnupg/ (chezmoi "private" = 0600 perms)
+.chezmoidata/           # chezmoi template data (git.yaml: name, email, signingkey)
+.chezmoiscripts/        # run_onchange_*.tmpl scripts, split into darwin/ and linux/, plus nvim/vim at root
+.chezmoiignore          # OS-conditional ignores (templated)
+.chezmoi.yaml.tmpl      # chezmoi config: age encryption, delta --side-by-side diff pager
+.mise.toml              # mise tasks (brewfile, gpg export/import)
+dot_hidden              # marker file (ignored on non-Linux via .chezmoiignore)
+dot_vimrc               # Vim config (legacy)
 docs/                   # macOS tips
-dot_zshenv              # Maps to ~/.zshenv (XDG dirs, ZDOTDIR, PATH, LANG)
+symlink_dot_zshenv      # Symlinked to ~/.zshenv (XDG dirs, ZDOTDIR, PATH, LANG)
+README.md, LICENSE, favicon.png  # repo metadata (ignored by chezmoi)
 ```
 
-Chezmoi naming: `dot_` maps to `.` in target, `executable_` marks files executable.
-No templating (`.tmpl`), `.chezmoiignore`, or `.chezmoiexternal` files are used.
+Chezmoi naming: `dot_` maps to `.` in target, `executable_` marks files executable,
+`private_` sets 0600 perms, `symlink_` creates a symlink target, `run_onchange_` scripts
+in `.chezmoiscripts/` re-run when their content changes. `.chezmoiexternal` and
+`.chezmoiroot` are not used. Encrypted files use `age` (see `.chezmoi.yaml.tmpl`).
 
 ## Build / Apply / Lint Commands
 
@@ -36,10 +51,10 @@ There is no traditional build system. This repo is managed by **chezmoi**.
 chezmoi apply                             # Apply dotfiles to home directory
 chezmoi diff                              # Preview pending changes
 chezmoi edit <target-path>                # Edit source file (applies on save)
-shellcheck bin/executable_*               # Lint all scripts
-shellcheck bin/dot_common                 # Lint common library
-shellcheck bin/executable_update          # Lint a single script
-shfmt -w bin/executable_* bin/dot_common  # Format shell scripts
+shellcheck dot_local/bin/executable_*               # Lint all scripts
+shellcheck dot_local/bin/dot_common                 # Lint common library
+shellcheck dot_local/bin/executable_update          # Lint a single script
+shfmt -w dot_local/bin/executable_* dot_local/bin/dot_common  # Format shell scripts
 stylua dot_config/nvim/                   # Format Lua files
 ```
 
@@ -133,7 +148,8 @@ source "$(dirname "$0")/.common" || exit 1            # hard fail on source
 
 - **Loading order**: `dot_zshenv` (all shells) -> `dot_zprofile` (login) -> `dot_zshrc` (interactive)
 - **Plugin manager**: [Zap](https://www.zapzsh.com/) (auto-installs)
-- Zsh redefines helpers (`cmd_exist`, `source_if`, `eval_if`) since `.common` is bash-only
+- **Prompt**: Starship via the `wintermi/zsh-starship` plugin (default config; no `starship.toml`)
+- Zsh redefines helpers (`cmd_exist`, `eval_if`) since `.common` is bash-only
 - **Section headers**: `# ----------[ Section Name ]------------------------------------------------`
 - **Alias naming**: 1-2 char mnemonics; lowercase for safe ops (`ml`, `mi`),
   uppercase for destructive/info ops (`mD`, `mO`)
